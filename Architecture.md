@@ -1,12 +1,10 @@
 ## Module composition
 
-`MixinBot::API` ([`lib/mixin_bot/api.rb`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/api.rb)) is a thin façade that `include`s ~40 domain modules. Each module is a Ruby `module API` mixin that contributes instance methods named after the corresponding Mixin REST endpoint.
-
-Active modules include: `Address`, `App`, `Asset`, `Attachment`, `Auth`, `Blaze`, `Chain`, `Code`, `Circle`, `ComputerApi`, `Conversation`, `Deposit`, `EncryptedMessage`, `External`, `Fiat`, `Inscription`, `Me`, `Message`, `Multisig`, `Network`, `NetworkAsset`, `Output`, `Payment`, `Pin`, `PinPayload`, `Rpc`, `Session`, `Snapshot`, `Tip`, `Transaction`, `Transfer`, `Turn`, `User`, `Withdraw`, plus the `Legacy*` modules (`LegacyCollectible`, `LegacyMultisig`, `LegacyOutput`, `LegacyPayment`, `LegacySnapshot`, `LegacyTransaction`, `LegacyTransfer`, `LegacyUser`).
+`MixinBot::API` (`lib/mixin_bot/api.rb`) composes one module per domain area through Ruby `include`. The full module list (44 modules) covers profile/users, assets, transfers, transactions, multisig, messaging, snapshots, deposits, withdrawals, NFTs, inscriptions, auth, pin/tip, RPC, and an `External`/`ComputerApi` delegation layer.
 
 ```mermaid
 flowchart LR
-  CLI[mixinbot CLI] --> API[MixinBot::API]
+  CLI[CLI Thor] --> API[MixinBot::API]
   Config[MixinBot::Configuration] --> API
   API --> Client[MixinBot::Client Faraday]
   API --> Modules[Domain Modules]
@@ -14,37 +12,34 @@ flowchart LR
   Client --> Mixin[Mixin Network REST]
 ```
 
+Top-level helpers on `MixinBot::API` itself: `access_token`, `client_id`, `utils`, `encode_raw_transaction`, `decode_raw_transaction`, plus `*_native` variants that shell out to the `mixin` CLI.
+
 ## HTTP client
 
-`MixinBot::Client` ([`lib/mixin_bot/client.rb`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/client.rb)) wraps a `Faraday` connection against `https://#{config.api_host}` with `Content-Type: application/json` and a `User-Agent: mixin_bot/<version>` header.
+`MixinBot::Client` (`lib/mixin_bot/client.rb`) wraps Faraday with:
 
-- Retries on `Faraday::ConnectionFailed` and `Faraday::TimeoutError` (max 2, exponential backoff with jitter)
-- Optional request logger when `config.debug`
-- Five public verbs: `get(path, **query)`, `post(path, *args, **kwargs)`, `fetch_get(path, query:)`, `fetch_post(path, body:)`, `fetch_post_array(path, array_body)`
-- All return a `MixinBot::Models::ApiEnvelope`
+- **Base URL** — `https://{config.api_host}` with `User-Agent: mixin_bot/<VERSION>`.
+- **Auth** — every request signs a JWT via `MixinBot::Utils.access_token` (Ed25519 for 64-byte session keys, RS512 otherwise) and sends `Authorization: Bearer ...`.
+- **Retries** — Faraday `:retry` middleware (max 2, exponential backoff with jitter) for `Faraday::ConnectionFailed` / `Faraday::TimeoutError`.
+- **Logging** — `response :logger` when `config.debug` is true.
 
-Authentication: every call signs a JWT via `MixinBot.utils.access_token(method, uri, body, exp_in:, scp:)` and sends it as `Authorization: Bearer <token>`. The access token uses `EdDSA` for 64-byte Ed25519 keys and `RS512` for PEM-encoded RSA keys.
+Entry points: `get`, `post`, plus the explicit `fetch_get`, `fetch_post`, `fetch_post_array` (the latter for JSON-array bodies such as `/users/fetch` and `/safe/keys`). Every response becomes a `MixinBot::Models::ApiEnvelope` (see [[Models]]), which delegates `[]` / `dig` / `key?` to both the envelope and the inner `data` hash.
 
 ## Request lifecycle
-
-The HTTP layer delegates the JWT signing to `MixinBot::Utils` and the response parsing to `MixinBot::Client::ErrorMapper` (errors with a non-blank `error` block) or a status-based class picker for 401/403/429/5xx (no `error` block but bad status).
 
 ```mermaid
 sequenceDiagram
   participant Caller
-  participant API
   participant Client
   participant Utils
   participant Mixin as Mixin API
-  Caller->>API: domain method call
-  API->>Client: get/post with kwargs
-  Client->>Utils: sign_token(method, uri, body)
-  Utils-->>Client: JWT (EdDSA or RS512)
+  Caller->>Client: get/post with kwargs
+  Client->>Utils: access_token(method,uri,body)
+  Utils-->>Client: JWT
   Client->>Mixin: HTTP request with Bearer
   Mixin-->>Client: JSON envelope
   Client->>Client: parse_response! map errors
-  Client-->>API: ApiEnvelope
-  API-->>Caller: envelope (data + delegated lookup)
+  Client-->>Caller: ApiEnvelope
 ```
 
-`ApiEnvelope#[]` first checks the top-level keys, then falls through to `data[k]`, mirroring the legacy `merge!` flatten behaviour. `res['data']` always returns the original envelope payload.
+`parse_response!` raises mapped errors via `Client::ErrorMapper` for status 401/403/429/≥500 and for any envelope whose `error` key is present. Successful bodies are wrapped in `ApiEnvelope` so callers can use either `res['data']['user_id']` or the flattened `res['user_id']`.
