@@ -1,76 +1,72 @@
 ## Installation
 
-Two install paths are supported:
+Add the gem to a Bundler-managed project:
 
 ```ruby
-# Bundler
+# Gemfile
 gem 'mixin_bot'
 ```
 
-```bash
-bundle install
-```
+Then run `bundle install`. The gem ships the `mixinbot` executable; the native `mixin` CLI is optional and only required by `encode_raw_transaction_native` / `decode_raw_transaction_native` fallbacks.
+
+For a global install without Bundler:
 
 ```bash
-# Direct install
 gem install mixin_bot
 ```
 
-The gem ships the `mixinbot` executable (see [[CLI]]). The `mixin` CLI is **optional** and only required when you call `encode_raw_transaction_native` / `decode_raw_transaction_native`.
+After install, `mixinbot --help` lists available subcommands.
 
 ## First call
 
-Configure credentials with `MixinBot.configure`, then call `MixinBot.api.me` and read assets:
+Configure credentials once and call any API method through the global singleton:
 
 ```ruby
 require 'mixin_bot'
 
 MixinBot.configure do
-  self.app_id              = 'your-app-uuid'
-  self.client_secret       = 'your-client-secret' # OAuth flows
-  self.session_id          = 'your-session-uuid'
-  self.session_private_key = '...' # seed or full Ed25519 private key; Base64 or hex
-  self.server_public_key   = '...' # pin token / server public key
-  self.spend_key           = '...' # Ed25519 spend private key (Safe UTXO signing)
+  self.app_id               = '25696f85-b7b4-4509-8c3f-2684a8fc4a2a'
+  self.client_secret        = 'd9dc58107bacde671...'
+  self.session_id           = '25696f85-b7b4-4509-8c3f-2684a8fc4a2a'
+  self.server_public_key    = 'b0pjBUKI0Vp9K+NspaL....'
+  self.session_private_key  = '...'
+  self.spend_key            = '...' # required for Safe API transfers
 end
 
-MixinBot.api.me['full_name']
+MixinBot.api.me
+# => { "user_id" => "...", "full_name" => "...", ... }
+
 MixinBot.api.assets
+# => [{ "asset_id" => "...", "symbol" => "BTC", ... }, ...]
 ```
 
-A Safe transfer requires the `spend_key`:
+A minimal Safe transfer (requires `spend_key`):
 
 ```ruby
 MixinBot.api.create_transfer(
   members:  '6ae1c7ae-1df1-498e-8f21-d48cb6d129b5',
   asset_id: '965e5c6e-434c-3fa9-b780-c50f43cd955c',
   amount:   '0.01',
-  memo:     'payment',
+  memo:     'Payment for services',
   trace_id: SecureRandom.uuid
 )
 ```
 
 ## Prerequisites
 
-- Ruby ≥ 3.2 (CI runs 3.2, 3.3, 4.0).
-- Bundler 2.5+ recommended, especially on Ruby 4.
-- Optional: `mixin` CLI in `PATH` for the native transaction encoder helpers.
-- Optional: WebMock is bundled for offline tests; Faraday HTTP adapter is implicit (Net::HTTP).
+- Ruby ≥ 3.2 (uses pattern matching shorthand and `Data.define`).
+- Bundler 2.5+ recommended for development.
+- Optional: `mixin` CLI binary on `$PATH` for the native encoder/decoder helpers in `MixinBot::API` and the experimental `mixinbot node` subcommand.
 
 ## Common commands
 
-| Task | Command |
-|------|---------|
-| Default (tests + RuboCop) | `rake` |
-| Offline test suite | `rake test` |
-| Live API tests | `LIVE=1 rake test` (requires `test/config.yml`) |
-| API parity vs Go SDK | `rake mixin_bot:api_coverage` |
-| RDoc HTML | `rake rdoc` (writes `doc/`) |
-| Build `.gem` | `rake build` |
-| Publish to RubyGems | `rake publish` |
-
-Single-file runs:
-
-```bash
-ruby -Itest -Ilib test/mixin_bot/some_test.rb
-```
+| Command | Purpose |
+|---------|---------|
+| `rake` | Default task: runs `test` then `rubocop`. |
+| `rake test` | Offline test suite backed by WebMock stubs. |
+| `LIVE=1 rake test_live` | Hits the live Mixin API; requires `test/config.yml`. |
+| `rake mixin_bot:api_coverage` | Compares the Ruby SDK endpoint surface to the official Go SDK. |
+| `rake rubocop` | Run RuboCop style checks. |
+| `rake rdoc` | Generate RDoc HTML docs into `doc/`. |
+| `rake build` | Build the `.gem` package. |
+| `rake publish` | Build and push the gem to RubyGems. |
