@@ -1,27 +1,20 @@
-MixinBot is a Ruby SDK (gem version 2.3.0) and CLI for [Mixin Network]((developers.mixin.one/redacted) It mirrors the official [bot-api-go-client](https://github.com/MixinNetwork/bot-api-go-client) and [bot-api-nodejs-client](https://github.com/MixinNetwork/bot-api-nodejs-client) SDKs.
+Welcome to the **MixinBot** wiki — a Ruby SDK (gem 2.3.0) and CLI for [Mixin Network]((developers.mixin.one/redacted) The gem mirrors the official Go (`bot-api-go-client`) and Node (`bot-api-nodejs-client`) SDKs and exposes the full surface area: authenticated REST calls, Safe UTXO transfers, Blaze messaging, network asset catalogs, inscriptions, invoices, transaction encoding, and optional MVM helpers.
 
 ## Project overview
 
-MixinBot provides a comprehensive Ruby interface for the Mixin Network: REST access to bot accounts, Safe UTXO transfers with Ed25519 spend-key signing, Blaze WebSocket messaging, network asset catalogs, inscriptions, multisig payments, transaction envelope encoding/decoding, and optional MVM (Mixin Virtual Machine) helpers. The `mixinbot` CLI exposes every public API method as a shell command, while the `MVM` module covers cross-chain bridging and EVM-style contract calls.
+MixinBot bundles three layers in a single gem:
 
-Runtime requirements:
+- **REST SDK** — `MixinBot::API` composes ~40 domain modules (Me, User, Asset, Transfer, Transaction, Message, Blaze, Multisig, NetworkAsset, Inscription, Pin, Tip, App, Code, RPC, ComputerApi, ...) through Ruby `include`. Every endpoint has both `safe_*` (Safe UTXO API, preferred) and `legacy_*` (deprecated) variants.
+- **CLI** — a Thor-based `mixinbot` executable offering `call`, `list`, `schema`, and `utils call/list` for ad-hoc API work.
+- **MVM helpers** — optional Mixin Virtual Machine bindings under `lib/mvm/` for cross-chain bridges, NFTs (ERC-721/1155), and contract registry queries.
 
-- Ruby >= 3.2 (ActiveSupport, Faraday, EventMachine via Faye)
-- Bundler 2.5+ recommended
-- Optional: the native `mixin` CLI for kernel-transaction encoding helpers
+Ruby runtime requirements: **Ruby ≥ 3.2**, Bundler 2.5+ recommended, optional native `mixin` CLI for the encoder fallback.
 
 ## Quick links
 
-[Project README](https://github.com/baizhiheizi/mixin_bot/blob/main/README.md) covers installation and basic usage. [[Getting Started|Getting-Started]] walks through configuration and your first call. [[Architecture|Architecture]] explains how the modules compose. [[API Reference|API-Reference]] documents each domain.
-
-## Feature map
-
-| Area | Entry point | Wiki page |
-|------|-------------|-----------|
-| REST API | `MixinBot::API` | [[API Reference|API-Reference]] |
-| Safe UTXO pipeline | `create_transfer`, `build_safe_transaction` | [[Safe Pipeline|Safe-Pipeline]] |
-| Transaction envelope | `MixinBot::Transaction` | [[Transactions|Transactions]] |
-| CLI | `mixinbot` executable | [[CLI|CLI]] |
-| Utils & crypto | `MixinBot::Utils` | [[Utils & Crypto|Utils-Crypto]] |
-| EVM helpers | `MVM` module | [[MVM|MVM]] |
-| Errors | `MixinBot::APIError` hierarchy | [[Errors & Error Handling|Errors-Error-Handling]] |
+- [Project README](https://github.com/baizhiheizi/mixin_bot/blob/main/README.md) — installation and basic usage
+- [[Getting Started|Getting-Started]] — configuration and your first call
+- [[Architecture|Architecture]] — module composition and request lifecycle
+- [[API Reference|API-Reference]] — every domain module
+- [[Safe Pipeline|Safe-Pipeline]] — UTXO select → build → sign → submit
+- [Mixin Network docs]((developers.mixin.one/redacted) — upstream protocol reference
