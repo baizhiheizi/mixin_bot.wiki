@@ -1,72 +1,72 @@
+Install MixinBot, configure credentials, and run your first call.
+
 ## Installation
 
-MixinBot ships as a standard Ruby gem. Two install paths are supported:
+Two install paths are supported:
+
+**Bundler** — add to your `Gemfile` and run `bundle install`:
 
 ```ruby
-# Gemfile
 gem 'mixin_bot'
 ```
 
-```bash
-$ bundle install
-```
-
-Or install directly:
+**Direct install** — install globally with the `gem` command:
 
 ```bash
-$ gem install mixin_bot
+gem install mixin_bot
 ```
 
-The gem ships the `mixinbot` executable and supports an optional native `mixin` CLI for the encoder fallback (`encode_raw_transaction_native` / `decode_raw_transaction_native`).
+The gem ships the `mixinbot` executable. The `mixin` CLI is optional and only required for native encoder helpers (`encode_raw_transaction_native` / `decode_raw_transaction_native`, experimental `mixinbot node` subcommands).
 
 ## First call
 
-Configure credentials once via the global configuration block, then reach for `MixinBot.api`:
+Configure credentials with `MixinBot.configure` and call the API:
 
 ```ruby
+require 'mixin_bot'
+
 MixinBot.configure do
-  self.app_id              = '25696f85-b7b4-4509-8c3f-2684a8fc4a2a'
-  self.session_id          = '25696f85-b7b4-4509-8c3f-2684a8fc4a2a'
-  self.server_public_key   = 'b0pjBUKI0Vp9K+NspaL...'
+  self.app_id = 'your-app-uuid'
+  self.client_secret = 'your-client-secret'
+  self.session_id = 'your-session-uuid'
   self.session_private_key = '...'
-  self.spend_key           = '...' # required for Safe transfers
+  self.server_public_key = '...'
+  self.spend_key = '...'   # required for Safe UTXO transfers
 end
 
-profile = MixinBot.api.me
-assets  = MixinBot.api.assets
+api = MixinBot.api
+api.me['full_name']
+api.assets
 ```
 
-A Safe transfer is a one-liner — `create_transfer` handles UTXO selection, transaction building, signing, and submission:
+Minimal Safe transfer (requires `spend_key`):
 
 ```ruby
 result = MixinBot.api.create_transfer(
-  members:  ['6ae1c7ae-1df1-498e-8f21-d48cb6d129b5'],
-  threshold: 1,
+  members: '6ae1c7ae-1df1-498e-8f21-d48cb6d129b5',
   asset_id: '965e5c6e-434c-3fa9-b780-c50f43cd955c',
-  amount:   '0.01',
-  memo:     'Payment for services',
+  amount: '0.01',
+  memo: 'payment',
   trace_id: SecureRandom.uuid
 )
 ```
 
-The `spend_key` must be configured (or passed per-call) — see [[Configuration|Configuration#Keystores]].
+The `create_transfer` keyword form runs the full Safe pipeline (UTXO select → build → verify → sign → submit). To force the legacy `POST /transfers` shape, pass a PIN string and `opponent_id:` — this is deprecated and warns once.
 
 ## Prerequisites
 
-- **Ruby ≥ 3.2** with Bundler 2.5+
-- An active Mixin Network app (app_id, session_id, session_private_key, server_public_key)
-- For Safe transfers: an Ed25519 spend key
-- Optional: the native `mixin` CLI in `PATH` for the encoder fallback
+- **Ruby** >= 3.2 (CI runs 3.2, 3.3, and 4.0).
+- **Bundler** 2.5+ recommended, especially on Ruby 4.
+- Optional: the `mixin` CLI in `PATH` for `encode_raw_transaction_native` / `decode_raw_transaction_native` and the experimental `mixinbot node` subcommands.
 
 ## Common commands
 
-| Task | Command |
-|------|---------|
-| Run tests + RuboCop (default) | `rake` |
-| Offline test suite | `rake test` |
-| Live network tests | `LIVE=1 rake test_live` (requires `test/config.yml`) |
-| Check API parity vs Go SDK | `rake mixin_bot:api_coverage` |
-| Generate HTML docs | `rake rdoc` (output in `doc/`) |
-| Build gem | `rake build` |
-| Publish to RubyGems | `rake publish` |
-| Lint only | `rake rubocop` |
+| Command | Purpose |
+|---------|---------|
+| `rake` | Default: run `rake test` + RuboCop. |
+| `rake test` | Offline test suite using WebMock stubs. |
+| `rake test_live` (or `LIVE=1 rake test`) | Live API tests (requires `test/config.yml`). |
+| `rake mixin_bot:api_coverage` | Check Ruby SDK parity against the Go SDK endpoint catalog. |
+| `rake rdoc` | Generate `doc/` (RDoc HTML docs). |
+| `rake build` | Build the `.gem` package. |
+| `rake publish` | Build and push to RubyGems. |
