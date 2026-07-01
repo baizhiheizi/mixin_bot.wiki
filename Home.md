@@ -1,15 +1,29 @@
-Welcome to the **MixinBot** wiki — documentation for the Ruby SDK and CLI for [Mixin Network]((developers.mixin.one/redacted) Project overview
+Welcome to the [MixinBot](https://github.com/baizhiheizi/mixin_bot) wiki — a Ruby SDK (gem 2.3.0) and CLI for [Mixin Network]((developers.mixin.one/redacted) It mirrors the official Go and Node SDKs and exposes authenticated REST calls, Safe UTXO transfers, Blaze messaging, network asset catalogs, inscriptions, invoices, transaction encoding, and optional MVM helpers.
 
-MixinBot (gem version 2.3.0) is a Ruby SDK that mirrors the official [bot-api-go-client](https://github.com/MixinNetwork/bot-api-go-client) and [bot-api-nodejs-client](https://github.com/MixinNetwork/bot-api-nodejs-client) SDKs. It bundles:
+## Project overview
 
-- A REST SDK (`MixinBot::API`) that composes ~30 domain modules covering users, assets, transfers, messaging, multisig, NFTs, inscriptions, withdrawals, and authentication.
-- A Thor-based CLI (`mixinbot`) for shell-driven API exploration and operations.
-- Optional MVM (Mixin Virtual Machine) helpers under `lib/mvm/` for cross-chain bridge, NFT, scan, and registry operations.
+MixinBot bundles three concerns into a single gem:
 
-The gem requires **Ruby >= 3.2** (CI runs 3.2, 3.3, and 4.0) and recommends **Bundler 2.5+**. Optional: the `mixin` CLI in `PATH` for native encoder helpers.
+- **REST SDK** — `MixinBot::API` composes ~30 domain modules (Me, User, Asset, Transfer, Transaction, Blaze, Multisig, Inscription, Pin, etc.) over a Faraday-based HTTP client.
+- **CLI** — a Thor-based `mixinbot` executable for exploring and calling every API method (`mixinbot call`, `list`, `schema`, `utils call/list`).
+- **MVM helpers** — optional `MVM::Bridge`, `MVM::Nft`, `MVM::Scan`, `MVM::Registry` for the Mixin Virtual Machine (Ethereum-compatible smart contracts and NFTs).
 
-The home for the project is [baizhiheizi/mixin_bot](https://github.com/baizhiheizi/mixin_bot) on GitHub. RDoc is published at [rubydoc.info/gems/mixin_bot]((www.rubydoc.info/redacted) Quick links
+It parallels the upstream SDKs [bot-api-go-client](https://github.com/MixinNetwork/bot-api-go-client) and [bot-api-nodejs-client](https://github.com/MixinNetwork/bot-api-nodejs-client). The gem requires **Ruby >= 3.2** with **Bundler 2.5+** recommended. The optional `mixin` CLI is only required for the experimental `mixinbot node` subcommand.
 
-[Project README](https://github.com/baizhiheizi/mixin_bot/blob/main/README.md) covers installation and basic usage. [[Getting Started|Getting-Started]] walks through configuration and your first call. [[Architecture|Architecture]] explains how the modules compose. [[API Reference|API-Reference]] documents each domain. [[CLI|CLI]] documents the `mixinbot` executable. [[Development|Development]] covers testing and linting.
+Source: [lib/mixin_bot.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot.rb), [VERSION](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/version.rb).
 
-For AI coding agents, two compact indexes are available: [[AGENTS.md|For-Agents#AGENTS.md]] (a drop-in `AGENTS.md` for your repo) and [[llms.txt|For-Agents#llms.txt]] (an [llmstxt.org]((llmstxt.org/redacted) sitemap).
+## Quick links
+
+- [Project README](https://github.com/baizhiheizi/mixin_bot/blob/main/README.md) — installation and basic usage.
+- [[Getting Started|Getting-Started]] — install, configure, and make your first call.
+- [[Configuration|Configuration]] — credentials, key aliases, and keystores.
+- [[Architecture|Architecture]] — how modules compose over the HTTP client.
+- [[API Reference|API-Reference]] — public methods grouped by domain.
+- [[Safe Pipeline|Safe-Pipeline]] — UTXO select → build → verify → sign → submit.
+- [[CLI|CLI]] — `mixinbot call`/`list`/`schema` and output formats.
+- [[Transactions|Transactions]] — transaction envelope and encoder/decoder.
+- [[Utils & Crypto|Utils-Crypto]] — address, crypto, encoder, decoder helpers.
+- [[MVM|MVM]] — Bridge, Nft, Scan, Registry.
+- [[Errors & Error Handling|Errors-Error-Handling]] — `APIError` hierarchy and retry semantics.
+- [[Models|Models]] — `ApiEnvelope` and domain models.
+- [[Development|Development]] — tests, RuboCop, coverage, OpenSpec workflow.
