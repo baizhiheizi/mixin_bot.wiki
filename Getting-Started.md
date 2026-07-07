@@ -1,15 +1,9 @@
 ## Installation
 
-Add the gem to your `Gemfile`:
+Two install paths are supported. With Bundler, add the gem to your `Gemfile` and run `bundle install`:
 
 ```ruby
 gem 'mixin_bot'
-```
-
-Then run:
-
-```bash
-bundle install
 ```
 
 Or install directly:
@@ -18,58 +12,60 @@ Or install directly:
 gem install mixin_bot
 ```
 
-The gem ships a `mixinbot` executable. The optional native `mixin` CLI is only needed if you plan to use `mixinbot node` or the experimental encoder wrappers; it is not required for normal API or CLI usage. Source: [lib/mixin_bot.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot.rb).
+The gem ships the `mixinbot` executable, which is the Thor-based CLI for ad-hoc API calls. The `mixin` binary is optional and only required for the experimental `mixinbot node` subcommands (helpers around the Go node toolchain) and the native transaction encoder fallback.
 
 ## First call
 
-Configure credentials once and use the global singleton:
+Configure credentials globally with `MixinBot.configure`, then call the API on the singleton returned by `MixinBot.api`:
 
 ```ruby
-require 'mixin_bot'
-
-MixinBot.configure do
-  self.app_id              = '25696f85-b7b4-4509-8c3f-2684a8fc4a2a'
-  self.session_id          = '25696f85-b7b4-4509-8c3f-2684a8fc4a2a'
-  self.session_private_key = '...'
-  self.server_public_key   = '...'
-  self.spend_key           = '...' # required for Safe API
+MixinBot.configure do |c|
+  c.app_id = '25696f85-b7b4-4509-8c3f-2684a8fc4a2a'
+  c.session_id = '25696f85-b7b4-4509-8c3f-2684a8fc4a2a'
+  c.session_private_key = '...'
+  c.server_public_key = '...'
 end
 
-MixinBot.api.me        # bot profile
-MixinBot.api.assets    # bot asset list
+MixinBot.api.me
+# => { 'user_id' => '...', 'full_name' => '...', ... }
+
+MixinBot.api.assets
+# => [{ 'asset_id' => '...', 'symbol' => 'BTC', 'balance' => '0.0' }, ...]
 ```
 
-Send a minimal Safe transfer with `create_transfer` (which delegates to `create_safe_transfer` when no PIN is supplied). The `spend_key` is required for the Safe pipeline:
+A minimal Safe transfer looks like:
 
 ```ruby
+MixinBot.configure do |c|
+  # ...credential block from above...
+  c.spend_key = '...'   # required for the Safe pipeline
+end
+
 MixinBot.api.create_transfer(
+  members: '6ae1c7ae-1df1-498e-8f21-d48cb6d129b5',
   asset_id: '965e5c6e-434c-3fa9-b780-c50f43cd955c',
-  members:  '6ae1c7ae-1df1-498e-8f21-d48cb6d129b5',
-  amount:   '0.01',
-  memo:     'Hello from MixinBot',
-  trace_id: SecureRandom.uuid
+  amount: '0.01',
+  memo: 'Test payment'
 )
 ```
 
-Source: [lib/mixin_bot.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot.rb), [api/transfer.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/api/transfer.rb).
+`create_transfer` will auto-detect legacy `opponent_id` calls and route them to the deprecated `create_legacy_transfer` path. See [[Safe Pipeline|Safe-Pipeline]] for the full multi-step API.
 
 ## Prerequisites
 
-- Ruby **>= 3.2**.
-- **Bundler 2.5+** recommended.
-- Optional: the `mixin` CLI for the experimental `mixinbot node` subcommand and `encode_raw_transaction_native` / `decode_raw_transaction_native` helpers.
+Ruby >= 3.2, Bundler 2.5+ recommended. The `mixin` Go CLI is optional and only used for the experimental `node` subcommands and as a fallback encoder. Most users will not need it.
 
 ## Common commands
 
-| Command | Purpose |
-|---------|---------|
-| `rake` | Default task — runs the test suite and RuboCop. |
-| `rake test` | Offline test suite using WebMock stubs. |
-| `rake test_live` (or `LIVE=1 rake test`) | Live API tests; requires `test/config.yml`. |
-| `rake mixin_bot:api_coverage` | Checks Ruby SDK parity against the official Go SDK endpoint catalog. |
-| `rake rubocop` | RuboCop lint. |
-| `rake rdoc` | Generate HTML docs into `doc/`. |
-| `rake build` | Build the `.gem` package. |
-| `rake publish` | Build and push to RubyGems. |
+The `Rakefile` exposes the default test + RuboCop run plus a small set of task aliases:
 
-Source: [CLAUDE.md](https://github.com/baizhiheizi/mixin_bot/blob/main/CLAUDE.md), [Rakefile](https://github.com/baizhiheizi/mixin_bot/blob/main/Rakefile).
+| Task | Purpose |
+|------|---------|
+| `rake` | Default: run tests and RuboCop |
+| `rake test` | Offline test suite (WebMock stubs) |
+| `rake test_live` | Live API tests (requires `test/config.yml`) |
+| `rake mixin_bot:api_coverage` | Check Ruby SDK parity against the Go SDK endpoint catalog |
+| `rake rubocop` | RuboCop lint |
+| `rake rdoc` | Generate `doc/` (RDoc HTML) |
+| `rake build` | Build the `.gem` package |
+| `rake publish` | Build and push to RubyGems |

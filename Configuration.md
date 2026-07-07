@@ -1,69 +1,49 @@
 ## Configuration object
 
-`MixinBot::Configuration` ([lib/mixin_bot/configuration.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/configuration.rb)) stores bot credentials and runtime settings. The `MixinBot.configure` block writes to a global singleton; per-instance configuration is constructed by passing kwargs to `MixinBot::API.new`.
+`MixinBot::Configuration` ([lib/mixin_bot/configuration.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/configuration.rb)) stores bot credentials and runtime settings. Attributes are exposed via `attr_accessor` from a `CONFIGURABLE_ATTRS` list:
 
-Configurable attributes (from `CONFIGURABLE_ATTRS`):
-
-| Attribute | Purpose |
-|-----------|---------|
-| `app_id` | Bot application ID |
+| Attribute | Description |
+|-----------|-------------|
+| `app_id` | Application ID (alias: `client_id`) |
 | `client_secret` | OAuth client secret |
-| `session_id` | Active session UUID |
-| `session_private_key` | Ed25519 session private key (full 64-byte) |
-| `server_public_key` | Mixin server public key |
-| `spend_key` | Ed25519 spend private key (Safe API signing) |
-| `pin` | Legacy TIP PIN key (defaults to `spend_key`) |
-| `api_host` | REST host (default `api.mixin.one`) |
+| `session_id` | Session user ID |
+| `session_private_key` | Ed25519 session key (alias: `private_key`) |
+| `server_public_key` | Server public key (alias: `pin_token`) |
+| `spend_key` | Ed25519 spend key for the Safe API |
+| `pin` | PIN key (defaults to `spend_key`) |
+| `api_host` | API host (default `api.mixin.one`) |
 | `blaze_host` | Blaze WebSocket host (default `blaze.mixin.one`) |
-| `debug` | Enable Faraday request/response logging |
+| `session_private_key_curve25519` | Derived Curve25519 form of the session key |
+| `server_public_key_curve25519` | Derived Curve25519 form of the server key |
+| `debug` | Enables Faraday response logging |
 
-**Key aliasing.** The constructor accepts legacy aliases: `client_id` -> `app_id`, `private_key` -> `session_private_key`, `pin_token` -> `server_public_key`.
+Key aliasing accepts both the canonical names and the historical aliases (`client_id`, `private_key`, `pin_token`) so legacy keystores still load.
 
-**Automatic key conversion.** Setter methods (`session_private_key=`, `server_public_key=`, `spend_key=`, `pin=`) call `MixinBot.utils.decode_key` and then:
-
-- Expand a 32-byte Ed25519 seed to a 64-byte keypair via `JOSE::JWA::Ed25519.keypair(seed).last`
-- Derive the Curve25519 variant for `session_private_key` via `JOSE::JWA::Ed25519.sk_to_curve25519`
-- Convert hex-encoded public keys to Curve25519 via `JOSE::JWA::Ed25519.pk_to_curve25519`
-
-`Configuration#valid?` returns `true` only when `app_id`, `session_id`, `session_private_key`, and `server_public_key` are all present.
+Key setters (`session_private_key=`, `server_public_key=`, `spend_key=`, `pin=`) automatically decode Base64 or hex strings, expand 32-byte Ed25519 seeds into 64-byte keypairs, and compute the corresponding Curve25519 key for encryption. The result is a `Configuration` that is directly usable by `MixinBot::Client` and the JWT signer.
 
 ## Keystores
 
-The CLI's `-k`/`--keystore` option accepts either a path to a JSON file or an inline JSON string. `CLI#setup_api_instance!` reads the file (or parses the inline payload) and builds an `API` instance via `build_api_from_keystore`, which maps the standard Mixin keystore schema onto `MixinBot::API.new` kwargs.
+The CLI accepts a JSON keystore via `-k`/`--keystore` (or `--keystore <json>` for inline values). When supplied, `setup_api_instance!` ([lib/mixin_bot/cli.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/cli.rb)) parses the file, accepts both camelCase and the legacy aliases (`app_id`/`client_id`, `session_private_key`/`private_key`, `server_public_key`/`pin_token`), and constructs a dedicated `MixinBot::API` instance with `MixinBot::API.new(**keystore)`.
 
-Example keystore (`~/.mixinbot/keystore.json`):
-
-```json
-{
-  "app_id": "25696f85-b7b4-4509-8c3f-2684a8fc4a2a",
-  "session_id": "25696f85-b7b4-4509-8c3f-2684a8fc4a2a",
-  "session_private_key": "base64-ed25519-private-key",
-  "server_public_key": "server-public-key",
-  "spend_key": "base64-spend-key"
-}
-```
+The minimum fields the keystore must contain are `app_id`, `session_id`, `session_private_key`, and `server_public_key`. The `spend_key`, `client_secret`, and `pin` fields are optional and only required for Safe transfers and OAuth flows.
 
 ## Multiple bots
 
-Each bot can hold its own configuration by instantiating `MixinBot::API.new(...)` with custom kwargs:
+`MixinBot.api` returns a singleton bound to the global `MixinBot.config`, which is convenient for single-bot scripts. To run more than one bot in the same process, instantiate `MixinBot::API` directly — each instance carries its own `Configuration` and `Client`:
 
 ```ruby
 bot1 = MixinBot::API.new(
-  app_id: 'bot-1-app-id',
-  session_id: 'bot-1-session-id',
-  session_private_key: '...',
-  server_public_key: '...'
+  app_id: '...', session_id: '...',
+  session_private_key: '...', server_public_key: '...'
 )
 
 bot2 = MixinBot::API.new(
-  app_id: 'bot-2-app-id',
-  session_id: 'bot-2-session-id',
-  session_private_key: '...',
-  server_public_key: '...'
+  app_id: '...', session_id: '...',
+  session_private_key: '...', server_public_key: '...'
 )
 
 bot1.me
 bot2.me
 ```
 
-Unlike the global `MixinBot.api` singleton, dedicated instances never mutate the shared configuration.
+The global `MixinBot.config` is only used when `MixinBot::API.new` is called with no arguments, so dedicated instances never accidentally read or mutate the global state.
