@@ -1,34 +1,35 @@
 ## Module composition
 
-`MixinBot::API` ([lib/mixin_bot/api.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/api.rb)) composes ~30 domain modules through Ruby `include`. Each module owns one slice of the API surface.
+[`MixinBot::API`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/api.rb) is the main REST facade. It composes ~40 domain modules through Ruby `include`:
 
-Included modules:
+- Core: `Me`, `User`, `Session`, `Asset`, `NetworkAsset`, `Network`, `Transfer`, `Transaction`, `Output`, `Snapshot`, `Payment`, `Multisig`, `Message`, `Blaze`, `Pin`, `Auth`, `App`, `Code`, `Rpc`, `ComputerApi`, `Tip`.
+- Conversation: `Conversation`, `EncryptedMessage`.
+- Cross-chain / NFT: `Inscription`, `Chain`, `Circle`, `External`, `Fiat`.
+- Wallet ops: `Address`, `Attachment`, `Deposit`, `PinPayload`, `Turn`, `Withdraw`.
+- Legacy (deprecated): `LegacyCollectible`, `LegacyUser`, `LegacyMultisig`, `LegacyOutput`, `LegacyPayment`, `LegacySnapshot`, `LegacyTransaction`, `LegacyTransfer`.
 
-`Address`, `App`, `Asset`, `Attachment`, `Auth`, `Blaze`, `Chain`, `Code`, `Circle`, `ComputerApi`, `Conversation`, `Deposit`, `EncryptedMessage`, `External`, `Fiat`, `Inscription`, `LegacyCollectible`, `LegacyUser`, `LegacyMultisig`, `LegacyOutput`, `LegacyPayment`, `LegacySnapshot`, `LegacyTransaction`, `LegacyTransfer`, `Me`, `Message`, `Multisig`, `Network`, `NetworkAsset`, `Output`, `Payment`, `Pin`, `PinPayload`, `Rpc`, `Session`, `Snapshot`, `Tip`, `Transaction`, `Transfer`, `Turn`, `User`, `Withdraw`.
+Each domain module exposes methods that delegate to the shared `client` (Faraday). Methods prefixed `safe_*` use the Safe UTXO pipeline; `legacy_*` variants emit a one-shot `ActiveSupport::Deprecation` warning via `MixinBot.deprecator`.
 
 ```mermaid
 flowchart LR
-  CLI[CLI Thor] --> API[MixinBot::API]
-  Config[MixinBot::Configuration] --> API
-  API --> Client[MixinBot::Client Faraday]
-  API --> Modules[Domain Modules]
+  CLI["CLI Thor"] --> API["MixinBot::API"]
+  Config["MixinBot::Configuration"] --> API
+  API --> Client["MixinBot::Client Faraday"]
+  API --> Modules["Domain Modules"]
   Modules --> Client
-  Client --> Mixin[Mixin Network REST]
+  Client --> Mixin["Mixin Network REST"]
 ```
 
 ## HTTP client
 
-`MixinBot::Client` ([lib/mixin_bot/client.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/client.rb)) is a Faraday connection with a JSON request/response middleware pair and a retry middleware that retries `Faraday::ConnectionFailed` and `Faraday::TimeoutError` up to two times with exponential backoff.
+[`MixinBot::Client`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/client.rb) is a Faraday-based wrapper. It:
 
-Public methods:
+- Initializes a `Faraday.new` connection targeting `https://#{api_host}` with `json` request/response middleware and a `:retry` middleware (`max: 2`, exponential backoff on `Faraday::ConnectionFailed`/`TimeoutError`).
+- Optionally attaches a `Faraday::Logger` when `config.debug` is true.
+- Signs every request with a Bearer JWT produced by `MixinBot.utils.access_token(method, uri, body, ...)`.
+- Returns a [`MixinBot::Models::ApiEnvelope`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/models/api_envelope.rb) parsed from `response.body`, raising typed errors via `ErrorMapper.raise_for!` when the envelope contains `error`.
 
-- `get(path, **kwargs)` — query-string kwargs become URL parameters.
-- `post(path, *args, **kwargs)` — `*args` arrays send as JSON arrays; `**kwargs` send as a compact JSON object.
-- `fetch_get(path, query:)` — explicit query hash.
-- `fetch_post(path, body:)` — explicit JSON object body.
-- `fetch_post_array(path, array_body)` — explicit JSON array body.
-
-Every response is parsed into `MixinBot::Models::ApiEnvelope`. Both `res['data']['user_id']` (envelope) and `res['user_id']` (flattened, delegated) work. Errors flow through `MixinBot::Client::ErrorMapper` into `MixinBot::APIError` subclasses.
+Five public request methods: `get`, `post`, `fetch_get`, `fetch_post`, `fetch_post_array`. The returned `ApiEnvelope` exposes `res['data']` (payload) and `res['key']`-style delegated lookup (`method_missing` to the underlying Hash).
 
 ## Request lifecycle
 
@@ -39,7 +40,7 @@ sequenceDiagram
   participant Utils
   participant Mixin as Mixin API
   Caller->>Client: get/post with kwargs
-  Client->>Utils: sign_token(method,uri,body)
+  Client->>Utils: sign_token(method, uri, body)
   Utils-->>Client: JWT
   Client->>Mixin: HTTP request with Bearer
   Mixin-->>Client: JSON envelope
