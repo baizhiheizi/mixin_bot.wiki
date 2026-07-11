@@ -1,33 +1,40 @@
 ## Project overview
 
-MixinBot is a Ruby SDK (gem [v2.3.0](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/version.rb)) plus Thor-based CLI for [Mixin Network]((developers.mixin.one/redacted) It mirrors the official Go ([bot-api-go-client](https://github.com/MixinNetwork/bot-api-go-client)) and Node ([bot-api-nodejs-client](https://github.com/MixinNetwork/bot-api-nodejs-client)) SDKs and exposes authenticated REST calls, [Safe UTXO transfers](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/api/transfer.rb), [Blaze messaging](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/api/blaze.rb), [network asset catalogs](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/api/network_asset.rb), inscriptions, invoices, [transaction encoding](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/transaction.rb), and [optional MVM helpers](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mvm.rb).
+[MixinBot](https://github.com/baizhiheizi/mixin_bot) is the Ruby SDK (gem version **2.3.0**) and `mixinbot` CLI for [Mixin Network]((developers.mixin.one/redacted) It mirrors the official [bot-api-go-client](https://github.com/MixinNetwork/bot-api-go-client) Go SDK and [bot-api-nodejs-client](https://github.com/MixinNetwork/bot-api-nodejs-client) Node SDK, and exposes authenticated REST calls, Safe UTXO transfers, Blaze messaging, network asset catalog, inscriptions, invoices, mix addresses, transaction encoding, and optional **MVM** (Mixin Virtual Machine) helpers.
 
-## Scope
+The gem is structured around a single facade class, `MixinBot::API`, that composes roughly 30 domain modules through Ruby `include`. A Faraday-based HTTP client (`MixinBot::Client`) signs every request with a JWT access token produced by `MixinBot::Utils.access_token` and returns responses wrapped in `MixinBot::Models::ApiEnvelope`. Errors are mapped to a structured `MixinBot::APIError` hierarchy that exposes `code`, `description`, `request_id`, `retryable?`, and `throttle?` predicates.
 
-The gem has three layers:
+Ruby ≥ 3.2 is required (CI runs 3.2, 3.3, and 4.0); Bundler 2.5+ is recommended on Ruby 4. The optional `mixin` CLI is needed only for `encode_raw_transaction_native` / `decode_raw_transaction_native`.
 
-- `MixinBot::API` ([`lib/mixin_bot/api.rb`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/api.rb)) — high-level Ruby SDK composed of ~40 domain modules through `include`.
-- `mixinbot` CLI ([`lib/mixin_bot/cli.rb`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/cli.rb)) — Thor-based entry point for ad-hoc API interaction.
-- `MVM` ([`lib/mvm.rb`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mvm.rb)) — optional Mixin Virtual Machine helpers (Ethereum-compatible smart contracts, NFT, Bridge).
+## Library layout
 
-## Requirements
-
-- Ruby >= 3.2
-- Bundler 2.5+ recommended
-- Optional `mixin` CLI binary for native encoder helpers (`encode_raw_transaction_native`, `decode_raw_transaction_native`)
+| Area | Description |
+|------|-------------|
+| `MixinBot::API` | Facade composing ~30 domain modules (Me, User, Asset, Transfer, Transaction, Blaze, Multisig, Message, Inscription, etc.) |
+| `MixinBot::Client` | Faraday HTTP client with built-in retries |
+| `MixinBot::Configuration` | Credentials, hosts, key normalization |
+| `MixinBot::Utils` | Address, Crypto, Decoder, Encoder |
+| `MixinBot::Transaction` | Safe transaction envelope encoder/decoder |
+| `MixinBot::Invoice`, `MixinBot::UrlScheme`, `MixinBot::MixAddress`, `MixinBot::Nfo`, `MixinBot::UUID` | Domain helpers |
+| `MixinBot::Computer` | [Mixin Computer]((computer.mixin.one/redacted)) HTTP API |
+| `MixinBot::BotAuth` | Bot-platform request signing |
+| `MixinBot::Monitor` | YAML monitor messages and retry policy |
+| `MVM` | Mixin Virtual Machine (Bridge, Nft, Scan, Registry) |
 
 ## Quick links
 
-- [Project README](https://github.com/baizhiheizi/mixin_bot/blob/main/README.md) — installation + basic usage.
-- [[Getting Started|Getting-Started]] — install, configure, first call.
-- [[Configuration|Configuration]] — credentials, keystores, multi-bot setups.
-- [[Architecture|Architecture]] — module composition, HTTP client, request lifecycle.
-- [[API Reference|API-Reference]] — domain-by-domain public surface.
-- [[Safe Pipeline|Safe-Pipeline]] — UTXO select > build > sign > submit.
-- [[CLI|CLI]] — `mixinbot call/list/schema` usage.
-- [[Transactions|Transactions]] — envelope, encoder/decoder.
-- [[Utils & Crypto|Utils-Crypto]] — address/crypto helpers.
-- [[MVM|MVM]] — Bridge, NFT, Registry, Scan.
-- [[Errors & Error Handling|Errors-Error-Handling]] — `APIError` hierarchy.
-- [[Models|Models]] — `ApiEnvelope` and domain models.
-- [[Development|Development]] — tests, RuboCop, OpenSpec.
+- [Project README](https://github.com/baizhiheizi/mixin_bot/blob/main/README.md) — installation and basic usage
+- [[Getting Started|Getting-Started]] — configure credentials and run your first call
+- [[Configuration]] — credentials, keystores, multiple bots
+- [[Architecture]] — module composition and request lifecycle
+- [[API Reference|API-Reference]] — every domain module
+- [[Safe Pipeline|Safe-Pipeline]] — UTXO select → build → sign → submit
+- [[CLI]] — `mixinbot` command reference
+- [[MVM]] — Mixin Virtual Machine helpers
+- [[Development]] — tests, RuboCop, OpenSpec workflow
+
+## Source files
+
+- Top-level entry: [lib/mixin_bot.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot.rb)
+- API facade: [lib/mixin_bot/api.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/api.rb)
+- Client: [lib/mixin_bot/client.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/client.rb)
