@@ -1,56 +1,56 @@
 ## Configuration object
 
-`MixinBot::Configuration` ([lib/mixin_bot/configuration.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/configuration.rb)) holds credentials and connection settings.
+[`MixinBot::Configuration`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/configuration.rb) stores credentials, derived key forms, hosts, and debug behavior. A configuration is valid when `app_id`, `session_id`, `session_private_key`, and `server_public_key` are present.
 
-Attributes:
-
-| Field | Purpose |
-|-------|---------|
-| `app_id` | Bot application UUID |
+| Attribute | Purpose |
+| --- | --- |
+| `app_id` | Bot application identifier |
 | `client_secret` | OAuth client secret |
-| `session_id` | Session UUID |
-| `session_private_key` | Ed25519 session private key (seed or full key) |
-| `server_public_key` | Pin token / server public key |
-| `spend_key` | Ed25519 spend private key — required for Safe UTXO signing |
-| `pin` | Optional PIN (often set equal to `spend_key`) |
-| `api_host` | REST host (default `(api.mixin.one/redacted)`) |
-| `blaze_host` | Blaze WebSocket host |
-| `debug` | When `true`, enables Faraday request/response logging |
+| `session_id` | Session identifier |
+| `session_private_key` | Session signing key |
+| `server_public_key` | Server key used for protected operations |
+| `spend_key` | Safe transaction signing key |
+| `pin` | PIN key; defaults to `spend_key` |
+| `api_host` | REST host; defaults to `api.mixin.one` |
+| `blaze_host` | Blaze host; defaults to `blaze.mixin.one` |
+| `debug` | Enables Faraday response logging |
 
-Convenience aliases:
+The constructor accepts aliases `client_id`, `private_key`, and `pin_token`. Key setters decode supported encodings; 32-byte Ed25519 seeds are expanded to 64-byte keypairs, and session/server keys also derive Curve25519 forms where required.
 
-- `client_id` → `app_id`
-- `private_key` → `session_private_key`
-- `pin_token` → `server_public_key`
-
-The configuration object auto-converts key formats: a 32-byte Ed25519 seed is expanded into a 64-byte signing keypair, and Ed25519 keys are mapped to Curve25519 when needed for shared-key derivation.
-
-`valid?` returns `true` only when `app_id`, `session_id`, `session_private_key`, and `server_public_key` are all present.
+```ruby
+MixinBot.configure do
+  self.app_id = 'app-uuid'
+  self.session_id = 'session-uuid'
+  self.session_private_key = 'base64-or-hex-key'
+  self.server_public_key = 'base64-or-hex-key'
+  self.spend_key = 'spend-key'
+end
+```
 
 ## Keystores
 
-The CLI consumes a JSON keystore via `-k` / `--keystore`. The keystore holds the same fields as `MixinBot::Configuration` (e.g. `app_id`, `session_id`, `session_private_key`, `server_public_key`, `spend_key`, `client_secret`, `pin`). `setup_api_instance!` parses the JSON and turns it into an `API` instance scoped to that command.
+CLI API commands accept `-k` or `--keystore` with either a JSON file path or inline JSON. [`MixinBot::CLI`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/cli.rb) parses the store and builds a dedicated `MixinBot::API` using credential aliases.
 
-```bash
-mixinbot call me -k ~/.mixinbot/keystore.json
+```json
+{
+  "app_id": "app-uuid",
+  "session_id": "session-uuid",
+  "session_private_key": "...",
+  "server_public_key": "...",
+  "spend_key": "..."
+}
 ```
 
-Without `-k`, the CLI falls back to the global `MixinBot.configure` credentials.
+Do not commit keystores containing real credentials.
 
 ## Multiple bots
 
-Create dedicated `MixinBot::API.new(...)` instances per bot instead of mutating the global singleton:
+`MixinBot.api` uses the global configuration. For isolated credentials, construct one API object per bot:
 
 ```ruby
-bot_a = MixinBot::API.new(
-  app_id: '...', session_id: '...',
-  session_private_key: '...', server_public_key: '...',
-  spend_key: '...'
-)
+bot_a = MixinBot::API.new(app_id: '...', session_id: '...', session_private_key: '...', server_public_key: '...', spend_key: '...')
+bot_b = MixinBot::API.new(app_id: '...', session_id: '...', session_private_key: '...', server_public_key: '...', spend_key: '...')
 
-bot_b = MixinBot::API.new(...)
+bot_a.me
+bot_b.me
 ```
-
-Each instance carries its own `Configuration` and `MixinBot::Client`. This is the recommended pattern for processes that talk to multiple bots.
-
-Source: [lib/mixin_bot/configuration.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/configuration.rb), [lib/mixin_bot/cli.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/cli.rb)
