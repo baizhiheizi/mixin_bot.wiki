@@ -1,23 +1,40 @@
-MixinBot is a Ruby SDK and command-line interface for Mixin Network. It packages authenticated REST calls, Safe UTXO transfers, Blaze messaging, asset and inscription operations, transaction encoding, and optional MVM helpers. The gem targets parity with the official Go and Node SDKs.
+## Overview
 
-## Project overview
+MixinBot is a Ruby gem (v3.0.2) that wraps the [Mixin Network]((developers.mixin.one/redacted) REST API. It ships four things:
 
-The public entry point is [`MixinBot`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot.rb). It exposes a global configuration and API singleton, while [`MixinBot::API`](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot/api.rb) also supports dedicated bot instances. The `mixinbot` executable provides non-interactive API and utility commands.
+- **`MixinBot::API`** — a REST SDK composed of ~40 domain modules: profiles, users, assets, network catalogs, Safe UTXO transfers, transactions, multisig, messaging (Blaze and encrypted), conversations, circles, snapshots, outputs, inscriptions, withdrawals, payments, apps, pins, OAuth, and an RPC proxy.
+- **`mixinbot`** — a Thor-based CLI for exploring and invoking the API without writing Ruby.
+- **`MixinBot::Utils` / `MixinBot::Transaction`** — cryptographic primitives (JWT signing, Ed25519, ghost keys), address building/parsing, amount conversion, and raw transaction encoding/decoding.
+- **Optional integrations** — a Rails layer (`require 'mixin_bot/rails'`) with a multi-bot registry, Blaze message router, outputs poller, transfer ledger and Noticed channel; and `MVM` helpers for the Mixin Virtual Machine.
 
-| Requirement | Details |
-| --- | --- |
-| Ruby | 3.2 or newer |
-| Bundler | 2.5+ recommended |
-| Optional binary | `mixin` for native raw-transaction encoding and decoding |
-| Current gem | 2.3.0 |
+The API surface mirrors the official [bot-api-go-client](https://github.com/MixinNetwork/bot-api-go-client) and [bot-api-nodejs-client](https://github.com/MixinNetwork/bot-api-nodejs-client) SDKs. `rake mixin_bot:api_coverage` compares the endpoint catalog against the Go SDK.
+
+## Requirements
+
+Ruby >= 4.0, Bundler 2.6+, and — only for the native encoder fallbacks — the `mixin` CLI.
+
+## Component map
+
+```mermaid
+flowchart LR
+  CLI["mixinbot CLI"] --> API
+  Rails["Rails layer (opt-in)"] --> API
+  API --> Utils
+  API --> Client
+  Client --> Mixin["Mixin Network REST"]
+```
 
 ## Quick links
 
-- [[Getting Started|Getting-Started]] — installation, credentials, and a first Safe call
-- [[Configuration]] — aliases, key conversion, keystores, and multiple bots
-- [[Architecture]] — API composition and HTTP request lifecycle
-- [[API Reference|API-Reference]] — domain methods and legacy boundaries
-- [[Safe Pipeline|Safe-Pipeline]] — UTXO selection through submission
-- [[CLI]] — scripting, schema discovery, and structured output
+- [[Getting Started]] — install, configure, first call
+- [[Configuration]] — credentials, key conversion, keystores
+- [[Architecture]] — module composition and request lifecycle
+- [[API Reference]] — every public method, grouped by domain
+- [[Safe Pipeline]] — UTXO select → build → verify → sign → submit
+- [[CLI]] — `mixinbot call`, `list`, `schema`
+- [[Rails Integration]] — router, poller, transfers, notifications, generators
 
-See the [project README](https://github.com/baizhiheizi/mixin_bot/blob/main/README.md) for the complete public usage overview.
+## Source
+
+- [lib/mixin_bot.rb](https://github.com/baizhiheizi/mixin_bot/blob/main/lib/mixin_bot.rb)
+- [README.md](https://github.com/baizhiheizi/mixin_bot/blob/main/README.md)
